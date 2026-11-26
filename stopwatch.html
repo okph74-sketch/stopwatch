@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>삼겹살 스탑워치</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=JetBrains+Mono:wght@300;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --text: #fff4e8; --muted: #c9a891; --card: rgba(40, 22, 14, .72);
+    --line: rgba(255, 190, 140, .16); --hot: #ff7a2f; --ember: #ffb347;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0; display: flex; justify-content: center; padding: 28px 16px;
+    color: var(--text); font-family: "Jua", "Malgun Gothic", sans-serif;
+    background:
+      radial-gradient(700px 500px at 50% 40%, rgba(255, 110, 30, .22), transparent 65%),
+      linear-gradient(180deg, #1b0f0a, #0d0705);
+    background-attachment: fixed;
+  }
+  .card {
+    width: 100%; max-width: 440px; padding: 22px 22px 20px; border-radius: 30px;
+    background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .title { font-size: 20px; margin: 0; }
+  .setting { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  select {
+    font: inherit; color: var(--text); background: rgba(255,255,255,.07);
+    border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px;
+  }
+  select option { background: #2a170e; }
+  .time {
+    text-align: center; font-family: "JetBrains Mono", monospace; font-weight: 300;
+    font-size: clamp(44px, 13vw, 58px); font-variant-numeric: tabular-nums; margin: 6px 0 4px;
+    transition: color .4s;
+  }
+  .time .ms { font-size: .55em; color: var(--ember); }
+  body.burnt .time { color: #ff6b5a; }
+
+  /* 불판 */
+  .scene { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto; }
+  .scene svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .coal { animation: glow 2.4s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { opacity: .7; } 50% { opacity: 1; } }
+  .coal-glow { animation: breathe 3s ease-in-out infinite; transform-origin: 200px 200px; }
+  @keyframes breathe { 50% { opacity: .75; transform: scale(.97); } }
+  .shrink, .flipper { transform-box: fill-box; transform-origin: center; transition: transform .3s; }
+  .flipper.flip { animation: flip .6s ease-in-out; }
+  @keyframes flip {
+    0% { transform: translateY(0) scaleY(1); }
+    50% { transform: translateY(-14px) scaleY(.06); }
+    100% { transform: translateY(0) scaleY(1); }
+  }
+  .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flick .35s ease-in-out infinite alternate; }
+  .flame:nth-of-type(2) { animation-duration: .45s; }
+  .flame:nth-of-type(3) { animation-duration: .3s; }
+  @keyframes flick { from { transform: scaleY(.75) scaleX(1.05); } to { transform: scaleY(1.15) scaleX(.9); } }
+
+  .particle { position: absolute; pointer-events: none; border-radius: 50%; }
+  .smoke { filter: blur(8px); animation: rise var(--dur) ease-out forwards; }
+  @keyframes rise {
+    0% { opacity: 0; transform: translate(0, 0) scale(.5); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx), -170px) scale(2.2); }
+  }
+  .spark { width: 4px; height: 4px; background: #ffcf6b; box-shadow: 0 0 6px #ff8a2a; animation: spark var(--dur) ease-out forwards; }
+  @keyframes spark {
+    0% { opacity: 1; transform: translate(0, 0); }
+    100% { opacity: 0; transform: translate(var(--dx), -90px); }
+  }
+
+  /* 익힘 상태 */
+  .stage { display: flex; align-items: center; gap: 12px; margin: 10px 4px 10px; }
+  .stage .emoji { font-size: 34px; line-height: 1; }
+  .stage .name { font-size: 22px; }
+  .stage .tip { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .bar {
+    position: relative; height: 12px; border-radius: 6px; margin: 0 4px;
+    background: linear-gradient(90deg, #e8707e 0%, #d9a796 25%, #efbf6e 45%, #c98545 55%, #8e4d22 70%, #1e120d 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
+  }
+  .bar .sweet {
+    position: absolute; top: -3px; bottom: -3px; border: 2px dashed rgba(255,255,255,.55); border-radius: 6px;
+    left: calc(0.75 / 2.2 * 100%); width: calc(0.5 / 2.2 * 100%);
+  }
+  .bar .needle {
+    position: absolute; top: -5px; width: 6px; height: 22px; margin-left: -3px; border-radius: 3px;
+    background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.8); left: 0;
+  }
+  .bar-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 6px 4px 0; }
+
+  /* 버튼 */
+  .buttons { display: flex; gap: 12px; margin: 18px 0 16px; }
+  button {
+    flex: 1; height: 54px; border-radius: 16px; border: 1px solid var(--line); cursor: pointer;
+    font: 20px "Jua", "Malgun Gothic", sans-serif; color: var(--text); background: rgba(255,255,255,.06);
+    transition: transform .1s, background .2s, opacity .2s;
+  }
+  button:hover:not(:disabled) { background: rgba(255,255,255,.11); }
+  button:active:not(:disabled) { transform: scale(.96); }
+  button:disabled { opacity: .35; cursor: default; }
+  #startBtn { border: none; background: linear-gradient(135deg, #ff8a3d, #ff4d2e); box-shadow: 0 10px 28px rgba(255, 90, 40, .4); }
+  #startBtn.running { background: linear-gradient(135deg, #5a6170, #3b404b); box-shadow: none; }
+
+  /* 랩 */
+  ul { list-style: none; padding: 0; margin: 0; max-height: 200px; overflow-y: auto; }
+  li {
+    display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; margin-bottom: 6px;
+    border-radius: 12px; background: rgba(255,255,255,.04); font-size: 16px;
+  }
+  li .v { font-family: "JetBrains Mono", monospace; font-size: 15px; }
+  li.current { border: 1px dashed var(--line); }
+  li.empty { justify-content: center; color: var(--muted); background: none; font-size: 14px; }
+  .hint { text-align: center; color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+  kbd { font-family: inherit; font-size: 12px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <h1 class="title">🐷 삼겹살 스탑워치</h1>
+    <label class="setting">딱 좋은 시간
+      <select id="perfect">
+        <option value="60">1분</option>
+        <option value="180" selected>3분</option>
+        <option value="300">5분</option>
+        <option value="480">8분</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="time" id="display">00:00<span class="ms">.00</span></div>
+
+  <div class="scene" id="scene">
+    <svg viewBox="0 0 400 400" id="grill">
+      <defs>
+        <radialGradient id="coalGrad">
+          <stop offset="0%" stop-color="#ffe08a"/>
+          <stop offset="35%" stop-color="#ff7a2a"/>
+          <stop offset="75%" stop-color="#8a1e08"/>
+          <stop offset="100%" stop-color="#2a0a04"/>
+        </radialGradient>
+        <radialGradient id="ashGrad">
+          <stop offset="0%" stop-color="#5a4a44"/>
+          <stop offset="100%" stop-color="#1a1210"/>
+        </radialGradient>
+        <radialGradient id="bigGlow">
+          <stop offset="0%" stop-color="rgba(255,140,40,.75)"/>
+          <stop offset="70%" stop-color="rgba(200,50,10,.35)"/>
+          <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+        </radialGradient>
+        <linearGradient id="flameGrad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#ff4d1a"/>
+          <stop offset="60%" stop-color="#ffa22e"/>
+          <stop offset="100%" stop-color="#fff2a8"/>
+        </linearGradient>
+        <filter id="blur3"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="blur1"><feGaussianBlur stdDeviation="1.2"/></filter>
+        <clipPath id="bowl"><circle cx="200" cy="200" r="150"/></clipPath>
+        <clipPath id="stripClip"><rect x="0" y="0" width="220" height="56" rx="12"/></clipPath>
+
+        <!-- 삼겹살 한 줄 -->
+        <g id="strip">
+          <g clip-path="url(#stripClip)">
+            <rect x="0" y="0" width="220" height="56" style="fill:var(--fat)"/>
+            <path d="M0,10 Q55,5 110,11 T220,9 L220,24 Q165,28 110,23 T0,25 Z" style="fill:var(--meat)"/>
+            <path d="M0,31 Q55,35 110,30 T220,33 L220,45 Q165,42 110,47 T0,44 Z" style="fill:var(--meat)"/>
+            <!-- 마블링 -->
+            <path d="M20,17 Q50,14 80,18 M130,16 Q160,19 195,15 M35,38 Q70,41 100,37 M140,40 Q170,37 205,40"
+                  style="stroke:var(--fat)" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round"/>
+            <!-- 껍질 -->
+            <rect x="0" y="49" width="220" height="7" style="fill:var(--skin)"/>
+            <!-- 그릴 자국 -->
+            <g style="opacity:var(--marks)" stroke="#2a120a" stroke-width="7" stroke-linecap="round">
+              <line x1="30" y1="-5" x2="15" y2="61"/><line x1="70" y1="-5" x2="55" y2="61"/>
+              <line x1="110" y1="-5" x2="95" y2="61"/><line x1="150" y1="-5" x2="135" y2="61"/>
+              <line x1="190" y1="-5" x2="175" y2="61"/>
+            </g>
+            <!-- 탄 자국 -->
+            <g style="opacity:var(--char)" fill="#0d0705" filter="url(#blur3)">
+              <ellipse cx="8" cy="28" rx="18" ry="30"/><ellipse cx="214" cy="26" rx="18" ry="30"/>
+              <ellipse cx="60" cy="50" rx="30" ry="10"/><ellipse cx="150" cy="6" rx="34" ry="10"/>
+              <ellipse cx="110" cy="30" rx="22" ry="14"/><ellipse cx="175" cy="45" rx="20" ry="12"/>
+            </g>
+            <!-- 기름 윤기 -->
+            <g style="opacity:var(--gloss)" fill="#fff" filter="url(#blur1)">
+              <ellipse cx="60" cy="14" rx="26" ry="2.5"/><ellipse cx="160" cy="35" rx="30" ry="2.5"/>
+              <ellipse cx="120" cy="21" rx="10" ry="1.6"/>
+            </g>
+          </g>
+          <rect x="0" y="0" width="220" height="56" rx="12" fill="none" style="stroke:var(--edge)" stroke-width="2.5"/>
+          <!-- 불꽃 (탈 때) -->
+          <g style="opacity:var(--flame)">
+            <path class="flame" d="M24,4 C14,-10 22,-22 26,-34 C32,-22 40,-12 30,4 Z" fill="url(#flameGrad)"/>
+            <path class="flame" d="M118,2 C106,-14 116,-28 120,-42 C128,-28 136,-14 126,2 Z" fill="url(#flameGrad)"/>
+            <path class="flame" d="M196,4 C186,-8 194,-20 198,-30 C204,-20 210,-8 202,4 Z" fill="url(#flameGrad)"/>
+          </g>
+        </g>
+      </defs>
+
+      <!-- 불판 테두리 -->
+      <circle cx="200" cy="210" r="172" fill="rgba(0,0,0,.5)" filter="url(#blur3)"/>
+      <circle cx="200" cy="200" r="166" fill="#2a2a2e" stroke="#4a4a50" stroke-width="5"/>
+      <circle cx="200" cy="200" r="150" fill="#120806"/>
+
+      <!-- 숯 -->
+      <g clip-path="url(#bowl)">
+        <circle class="coal-glow" cx="200" cy="200" r="150" fill="url(#bigGlow)"/>
+        <g id="coals"></g>
+      </g>
+
+      <!-- 석쇠 -->
+      <g clip-path="url(#bowl)" id="grate"></g>
+      <circle cx="200" cy="200" r="150" fill="none" stroke="#6d6f75" stroke-width="4"/>
+
+      <!-- 고기 -->
+      <g id="meats"></g>
+    </svg>
+  </div>
+
+  <div class="stage">
+    <div class="emoji" id="stageEmoji">🥩</div>
+    <div>
+      <div class="name" id="stageName">생고기</div>
+      <div class="tip" id="stageTip">시작을 누르면 숯불에 올라가요</div>
+    </div>
+  </div>
+  <div class="bar"><div class="sweet"></div><div class="needle" id="needle"></div></div>
+  <div class="bar-labels"><span>날것</span><span>딱 좋음</span><span>숯덩이</span></div>
+
+  <div class="buttons">
+    <button id="lapBtn" disabled>뒤집기</button>
+    <button id="startBtn">🔥 굽기 시작</button>
+  </div>
+
+  <ul id="laps"></ul>
+  <p class="hint"><kbd>Space</kbd> 시작/정지 · <kbd>L</kbd> 뒤집기(랩) · <kbd>R</kbd> 초기화</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = $('grill'), scene = $('scene');
+
+  // ---- 숯 / 석쇠 / 고기 배치 ----
+  (function build() {
+    const coals = $('coals');
+    for (let i = 0; i < 55; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 140;
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', 200 + Math.cos(a) * r);
+      c.setAttribute('cy', 200 + Math.sin(a) * r);
+      c.setAttribute('r', 10 + Math.random() * 12);
+      const ash = Math.random() < .25;
+      c.setAttribute('fill', ash ? 'url(#ashGrad)' : 'url(#coalGrad)');
+      if (!ash) { c.classList.add('coal'); c.style.animationDelay = (-Math.random() * 2.4) + 's'; }
+      coals.appendChild(c);
+    }
+    const grate = $('grate');
+    for (let x = 56; x <= 344; x += 18) {
+      const l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', x); l.setAttribute('x2', x); l.setAttribute('y1', 40); l.setAttribute('y2', 360);
+      l.setAttribute('stroke', '#7d8087'); l.setAttribute('stroke-width', 3);
+      grate.appendChild(l);
+    }
+    const meats = $('meats');
+    [[200, 128, -7], [200, 200, 4], [200, 272, -3]].forEach(([x, y, rot]) => {
+      meats.insertAdjacentHTML('beforeend',
+        `<g transform="translate(${x},${y}) rotate(${rot})">
+           <g transform="translate(-110,-28)">
+             <g class="flipper"><g class="shrink"><use href="#strip"/></g></g>
+           </g>
+         </g>`);
+    });
+  })();
+
+  // ---- 색 보간 ----
+  const MAX = 2.2; // 완전히 타는 시점 (딱 좋은 시간의 배수)
+  const STOPS = {
+    meat: [[0,'#e8707e'],[0.2,'#e5838a'],[0.55,'#d9a796'],[1,'#c98545'],[1.5,'#8e4d22'],[2.2,'#1e120d']],
+    fat:  [[0,'#fff1ee'],[0.2,'#fbede6'],[0.55,'#f4e2c6'],[1,'#efbf6e'],[1.5,'#b97a35'],[2.2,'#2a1b12']],
+    skin: [[0,'#f3d6cf'],[0.55,'#e9c9a0'],[1,'#d99a4c'],[1.5,'#8a5124'],[2.2,'#150c08']],
+    edge: [[0,'#f6b8be'],[0.55,'#cfa07c'],[1,'#a8642a'],[1.5,'#5a2c12'],[2.2,'#0a0503']],
+  };
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  function colorAt(stops, d) {
+    if (d <= stops[0][0]) return stops[0][1];
+    for (let i = 1; i < stops.length; i++) {
+      if (d <= stops[i][0]) {
+        const [d0, c0] = stops[i - 1], [d1, c1] = stops[i];
+        const t = (d - d0) / (d1 - d0), a = hex(c0), b = hex(c1);
+        return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`;
+      }
+    }
+    return stops[stops.length - 1][1];
+  }
+  const clamp = v => Math.max(0, Math.min(1, v));
+
+  const STAGES = [
+    [0.2,      '🥩', '생고기',     '숯불에 막 올렸어요'],
+    [0.75,     '🔥', '익는 중',    '치이익— 지글지글'],
+    [1.25,     '😋', '딱 좋아요!', '지금 바로 드세요!'],
+    [1.7,      '😬', '너무 익음',  '얼른 집게로 꺼내세요'],
+    [Infinity, '💀', '탔어요…',    '새로 굽는 게 낫겠어요'],
+  ];
+  const stageAt = d => STAGES.find(s => d < s[0]);
+
+  // ---- 스탑워치 상태 ----
+  let running = false, startTime = 0, elapsed = 0, lastFrame = 0;
+  let laps = [], lastLapTotal = 0;
+  const now = () => running ? elapsed + (performance.now() - startTime) : elapsed;
+  const perfectMs = () => Number($('perfect').value) * 1000;
+  const doneness = t => (t === 0 ? 0 : t / perfectMs());
+
+  const pad = n => String(n).padStart(2, '0');
+  function fmt(ms) {
+    const cs = Math.floor(ms / 10) % 100, s = Math.floor(ms / 1000) % 60;
+    const m = Math.floor(ms / 60000) % 60, h = Math.floor(ms / 3600000);
+    return { main: (h ? h + ':' : '') + pad(m) + ':' + pad(s), ms: '.' + pad(cs) };
+  }
+
+  let shownStage = null;
+  function render() {
+    const t = now(), f = fmt(t), d = doneness(t);
+    $('display').innerHTML = f.main + '<span class="ms">' + f.ms + '</span>';
+
+    const st = svg.style;
+    for (const k in STOPS) st.setProperty('--' + k, colorAt(STOPS[k], d));
+    st.setProperty('--marks', (clamp((d - 0.3) / 0.7) * 0.8).toFixed(3));
+    st.setProperty('--char', clamp((d - 1.35) / 0.85).toFixed(3));
+    st.setProperty('--gloss', (Math.max(0, 1 - Math.abs(d - 1) / 0.5) * 0.55 + 0.25 * (1 - clamp(d / 0.3))).toFixed(3));
+    st.setProperty('--flame', clamp((d - 1.6) / 0.4).toFixed(3));
+    const s = 1 - 0.1 * clamp(d / 1.2);
+    document.querySelectorAll('.shrink').forEach(g => g.style.transform = `scale(${s}, ${s + 0.03})`);
+
+    $('needle').style.left = (Math.min(d, MAX) / MAX * 100) + '%';
+    const stage = stageAt(d);
+    if (stage !== shownStage) {
+      shownStage = stage;
+      $('stageEmoji').textContent = stage[1];
+      $('stageName').textContent = stage[2];
+      $('stageTip').textContent = (!running && t === 0) ? '시작을 누르면 숯불에 올라가요' : stage[3];
+      document.body.classList.toggle('burnt', stage === STAGES[4]);
+    }
+    const cur = document.querySelector('#laps .current .v');
+    if (cur) { const c = fmt(t - lastLapTotal); cur.textContent = c.main + c.ms; }
+  }
+
+  // ---- 연기 / 불티 ----
+  function spawn(cls, opts) {
+    if (scene.querySelectorAll('.particle').length > 70) return;
+    const p = document.createElement('div');
+    p.className = 'particle ' + cls;
+    Object.assign(p.style, opts);
+    p.addEventListener('animationend', () => p.remove());
+    scene.appendChild(p);
+  }
+  function effects(dt) {
+    const d = doneness(now());
+    const smokeRate = d < 0.15 ? 0 : d < 1.5 ? 1.5 + d * 4 : 8 + (d - 1.5) * 14;
+    if (Math.random() < smokeRate * dt) {
+      const size = 40 + Math.random() * 50;
+      const dark = clamp((d - 1.3) / 0.8);
+      const g = Math.round(235 - dark * 185);
+      const a = (0.25 + dark * 0.4).toFixed(2);
+      spawn('smoke', {
+        width: size + 'px', height: size + 'px',
+        left: (25 + Math.random() * 50) + '%', top: (25 + Math.random() * 45) + '%',
+        background: `radial-gradient(circle, rgba(${g},${g},${g},${a}), transparent 70%)`,
+        '--dx': (Math.random() * 60 - 30) + 'px', '--dur': (2.5 + Math.random() * 1.5) + 's',
+      });
+    }
+    if (Math.random() < 1.8 * dt) {
+      spawn('spark', {
+        left: (20 + Math.random() * 60) + '%', top: (30 + Math.random() * 50) + '%',
+        '--dx': (Math.random() * 40 - 20) + 'px', '--dur': (0.8 + Math.random() * 0.8) + 's',
+      });
+    }
+  }
+
+  function loop(ts) {
+    const dt = lastFrame ? Math.min(0.1, (ts - lastFrame) / 1000) : 0;
+    lastFrame = ts;
+    if (running) { render(); effects(dt); }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---- 버튼 / 랩 ----
+  const startBtn = $('startBtn'), lapBtn = $('lapBtn'), lapsEl = $('laps');
+  function renderButtons() {
+    startBtn.textContent = running ? '⏸ 잠깐 멈춤' : elapsed > 0 ? '🔥 계속 굽기' : '🔥 굽기 시작';
+    startBtn.classList.toggle('running', running);
+    lapBtn.textContent = running || elapsed === 0 ? '🔄 뒤집기' : '🧹 새 고기';
+    lapBtn.disabled = !running && elapsed === 0;
+    $('perfect').disabled = running || elapsed > 0;
+  }
+  function renderLaps() {
+    if (!running && elapsed === 0) {
+      lapsEl.innerHTML = '<li class="empty">뒤집기를 누르면 랩이 기록돼요</li>';
+      return;
+    }
+    const c = fmt(now() - lastLapTotal);
+    let html = `<li class="current"><span>${laps.length + 1}번째 판</span><span class="v">${c.main}${c.ms}</span></li>`;
+    for (let i = laps.length - 1; i >= 0; i--) {
+      const f = fmt(laps[i].lap);
+      html += `<li><span>${laps[i].emoji} ${i + 1}번째 판</span><span class="v">${f.main}${f.ms}</span></li>`;
+    }
+    lapsEl.innerHTML = html;
+  }
+
+  function toggle() {
+    if (running) { elapsed += performance.now() - startTime; running = false; }
+    else { startTime = performance.now(); running = true; }
+    shownStage = null;
+    renderButtons(); renderLaps(); render();
+  }
+  function lapOrReset() {
+    if (running) {
+      const total = now();
+      laps.push({ lap: total - lastLapTotal, emoji: stageAt(doneness(total))[1] });
+      lastLapTotal = total;
+      document.querySelectorAll('.flipper').forEach((g, i) => {
+        g.classList.remove('flip');
+        void g.getBoundingClientRect();
+        g.style.animationDelay = (i * 0.08) + 's';
+        g.classList.add('flip');
+      });
+    } else {
+      elapsed = 0; laps = []; lastLapTotal = 0;
+      scene.querySelectorAll('.particle').forEach(p => p.remove());
+    }
+    shownStage = null;
+    renderButtons(); renderLaps(); render();
+  }
+
+  startBtn.addEventListener('click', toggle);
+  lapBtn.addEventListener('click', lapOrReset);
+  $('perfect').addEventListener('change', render);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.key.toLowerCase() === 'l' && running) lapOrReset();
+    else if (e.key.toLowerCase() === 'r' && !running && elapsed > 0) lapOrReset();
+  });
+
+  renderButtons(); renderLaps(); render();
+</script>
+</body>
+</html>
